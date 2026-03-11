@@ -1,0 +1,84 @@
+---
+# =============================================================================
+# Configurações Gerais - Ambiente DEV
+# =============================================================================
+
+env_name: dev
+
+# Usuário SSH
+ansible_user: ubuntu
+ansible_become: true
+
+# =============================================================================
+# K3s
+# =============================================================================
+
+k3s_version: "v1.31.4+k3s1"
+
+# Dual-stack (IPv4 + IPv6)
+k3s_cluster_cidr: "10.42.0.0/16,fd00:42::/56"
+k3s_service_cidr: "10.43.0.0/16,fd00:43::/112"
+
+# Token compartilhado entre os masters (alterar antes do deploy!)
+k3s_token: "CHANGE_ME_BEFORE_DEPLOY"
+
+# TLS SAN adicional (IPs/hostnames dos masters)
+k3s_tls_san:
+  - "192.168.1.10"
+  - "192.168.1.11"
+  - "192.168.1.12"
+  # Adicione um VIP ou load balancer se houver:
+  # - "k3s-dev.example.com"
+  # - "192.168.1.100"
+
+# API Server bind address
+k3s_api_port: 6443
+
+# =============================================================================
+# Traefik
+# =============================================================================
+
+traefik_enabled: true
+traefik_version: "v3.2"
+
+# =============================================================================
+# ArgoCD
+# =============================================================================
+
+argocd_enabled: true
+argocd_version: "v2.13.3"
+argocd_namespace: argocd
+
+# =============================================================================
+# Sistema
+# =============================================================================
+
+# Pacotes base a serem instalados
+common_packages:
+  - curl
+  - wget
+  - vim
+  - htop
+  - net-tools
+  - iputils-ping
+  - jq
+  - unzip
+  - apt-transport-https
+  - ca-certificates
+  - gnupg
+  - lsb-release
+  - open-iscsi
+  - nfs-common
+
+# Timezone
+system_timezone: "America/Sao_Paulo"
+
+# Configurações de sysctl para K3s e IPv6
+sysctl_config:
+  net.ipv4.ip_forward: 1
+  net.ipv6.conf.all.forwarding: 1
+  net.ipv6.conf.all.disable_ipv6: 0
+  net.bridge.bridge-nf-call-iptables: 1
+  net.bridge.bridge-nf-call-ip6tables: 1
+  fs.inotify.max_user_instances: 8192
+  fs.inotify.max_user_watches: 524288

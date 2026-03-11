@@ -1,0 +1,43 @@
+---
+- name: Criar diretório de configuração K3s
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    mode: "0755"
+
+- name: Gerar configuração K3s agent
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/k3s/config.yaml
+    mode: "0644"
+  notify: Restart k3s-agent
+
+- name: Verificar se K3s já está instalado
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: k3s_binary
+
+- name: Download do instalador K3s
+  ansible.builtin.get_url:
+    url: https://get.k3s.io
+    dest: /tmp/k3s-install.sh
+    mode: "0755"
+  when: not k3s_binary.stat.exists
+
+- name: Instalar K3s agent
+  ansible.builtin.command:
+    cmd: /tmp/k3s-install.sh
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+    K3S_TOKEN: "{{ k3s_token }}"
+    K3S_URL: "https://{{ hostvars[groups['k3s_masters'][0]]['ansible_host'] }}:{{ k3s_api_port }}"
+    INSTALL_K3S_EXEC: "agent"
+  when: not k3s_binary.stat.exists
+  notify: Restart k3s-agent
+
+- name: Habilitar e iniciar K3s agent
+  ansible.builtin.systemd:
+    name: k3s-agent
+    enabled: true
+    state: started
+    daemon_reload: true

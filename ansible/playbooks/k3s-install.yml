@@ -1,0 +1,23 @@
+---
+# =============================================================================
+# Instalação apenas do K3s (sem componentes adicionais)
+# =============================================================================
+
+- name: Preparar todos os nodes
+  hosts: k3s_cluster
+  become: true
+  roles:
+    - common
+
+- name: Instalar K3s masters
+  hosts: k3s_masters
+  become: true
+  serial: 1
+  roles:
+    - k3s-server
+
+- name: Instalar K3s agents
+  hosts: k3s_agents
+  become: true
+  roles:
+    - k3s-agent

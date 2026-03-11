@@ -1,0 +1,40 @@
+# Ansible
+*.retry
+ansible/.vault_pass
+ansible/vault_password_file
+
+# SSH keys
+*.pem
+*.key
+id_rsa*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Terraform (future support)
+*.tfstate
+*.tfstate.backup
+.terraform/
+
+# Secrets
+*.secret
+*.secrets
+.env
+.env.*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Kubeconfig
+kubeconfig*
+*.kubeconfig

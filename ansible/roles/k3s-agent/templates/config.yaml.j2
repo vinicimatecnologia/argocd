@@ -1,0 +1,15 @@
+# K3s Agent Configuration - {{ env_name | upper }}
+# Managed by Ansible - DO NOT EDIT MANUALLY
+
+token: "{{ k3s_token }}"
+server: "https://{{ hostvars[groups['k3s_masters'][0]]['ansible_host'] }}:{{ k3s_api_port }}"
+
+# Kubelet args
+kubelet-arg:
+  - "max-pods=110"
+  - "node-status-update-frequency=10s"
+
+# Node labels
+node-label:
+  - "env={{ env_name }}"
+  - "node-role=agent"

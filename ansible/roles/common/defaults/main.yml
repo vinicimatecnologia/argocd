@@ -1,0 +1,4 @@
+---
+common_packages: []
+system_timezone: "America/Sao_Paulo"
+sysctl_config: {}

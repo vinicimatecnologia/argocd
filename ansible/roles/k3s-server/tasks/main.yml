@@ -1,0 +1,108 @@
+---
+- name: Criar diretório de configuração K3s
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    mode: "0755"
+
+- name: Gerar configuração K3s server
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/k3s/config.yaml
+    mode: "0644"
+  notify: Restart k3s
+
+- name: Verificar se K3s já está instalado
+  ansible.builtin.stat:
+    path: /usr/local/bin/k3s
+  register: k3s_binary
+
+- name: Verificar versão atual do K3s
+  ansible.builtin.command: k3s --version
+  register: k3s_current_version
+  changed_when: false
+  failed_when: false
+  when: k3s_binary.stat.exists
+
+- name: Download do instalador K3s
+  ansible.builtin.get_url:
+    url: https://get.k3s.io
+    dest: /tmp/k3s-install.sh
+    mode: "0755"
+  when: not k3s_binary.stat.exists or (k3s_current_version.stdout is defined and k3s_version not in k3s_current_version.stdout)
+
+- name: Instalar K3s no primeiro master (init cluster)
+  ansible.builtin.command:
+    cmd: /tmp/k3s-install.sh
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+    K3S_TOKEN: "{{ k3s_token }}"
+    INSTALL_K3S_EXEC: "server --cluster-init"
+  when:
+    - inventory_hostname == groups['k3s_masters'][0]
+    - not k3s_binary.stat.exists
+  notify: Restart k3s
+
+- name: Aguardar primeiro master ficar pronto
+  ansible.builtin.command: k3s kubectl get nodes
+  register: k3s_nodes
+  until: k3s_nodes.rc == 0
+  retries: 30
+  delay: 10
+  changed_when: false
+  when: inventory_hostname == groups['k3s_masters'][0]
+
+- name: Instalar K3s nos masters adicionais (join cluster)
+  ansible.builtin.command:
+    cmd: /tmp/k3s-install.sh
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+    K3S_TOKEN: "{{ k3s_token }}"
+    INSTALL_K3S_EXEC: "server --server https://{{ hostvars[groups['k3s_masters'][0]]['ansible_host'] }}:{{ k3s_api_port }}"
+  when:
+    - inventory_hostname != groups['k3s_masters'][0]
+    - not k3s_binary.stat.exists
+  notify: Restart k3s
+
+- name: Habilitar e iniciar K3s
+  ansible.builtin.systemd:
+    name: k3s
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Aguardar todos os nodes ficarem Ready
+  ansible.builtin.command: >
+    k3s kubectl get nodes -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}'
+  register: k3s_node_status
+  until: "'False' not in k3s_node_status.stdout and 'Unknown' not in k3s_node_status.stdout"
+  retries: 30
+  delay: 10
+  changed_when: false
+  when: inventory_hostname == groups['k3s_masters'][0]
+
+- name: Criar symlink do kubectl
+  ansible.builtin.file:
+    src: /usr/local/bin/k3s
+    dest: /usr/local/bin/kubectl
+    state: link
+  failed_when: false
+
+- name: Configurar kubeconfig para o usuário
+  ansible.builtin.copy:
+    src: /etc/rancher/k3s/k3s.yaml
+    dest: "/home/{{ ansible_user }}/.kube/config"
+    remote_src: true
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0600"
+  when: inventory_hostname == groups['k3s_masters'][0]
+
+- name: Criar diretório .kube
+  ansible.builtin.file:
+    path: "/home/{{ ansible_user }}/.kube"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0755"
+  when: inventory_hostname == groups['k3s_masters'][0]

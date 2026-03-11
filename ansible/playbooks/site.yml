@@ -1,0 +1,65 @@
+---
+# =============================================================================
+# Playbook Principal - Provisionamento completo do cluster K3s
+# =============================================================================
+
+- name: Preparar todos os nodes
+  hosts: k3s_cluster
+  become: true
+  roles:
+    - common
+
+- name: Instalar K3s masters
+  hosts: k3s_masters
+  become: true
+  serial: 1
+  roles:
+    - k3s-server
+
+- name: Instalar K3s agents
+  hosts: k3s_agents
+  become: true
+  roles:
+    - k3s-agent
+
+- name: Deploy de componentes Kubernetes
+  hosts: k3s_masters[0]
+  become: true
+  tasks:
+    - name: Aguardar cluster estabilizar
+      ansible.builtin.command: k3s kubectl get nodes
+      register: k3s_ready
+      until: k3s_ready.rc == 0
+      retries: 10
+      delay: 15
+      changed_when: false
+
+    - name: Criar namespace do ArgoCD
+      ansible.builtin.command: k3s kubectl create namespace {{ argocd_namespace }}
+      register: ns_result
+      changed_when: ns_result.rc == 0
+      failed_when: ns_result.rc != 0 and 'already exists' not in ns_result.stderr
+      when: argocd_enabled | default(false)
+
+    - name: Instalar ArgoCD
+      ansible.builtin.command: >
+        k3s kubectl apply -n {{ argocd_namespace }}
+        -f https://raw.githubusercontent.com/argoproj/argo-cd/{{ argocd_version }}/manifests/install.yaml
+      register: argocd_install
+      changed_when: "'created' in argocd_install.stdout or 'configured' in argocd_install.stdout"
+      when: argocd_enabled | default(false)
+
+    - name: Aguardar ArgoCD ficar pronto
+      ansible.builtin.command: >
+        k3s kubectl -n {{ argocd_namespace }} rollout status deployment argocd-server --timeout=300s
+      changed_when: false
+      when: argocd_enabled | default(false)
+
+    - name: Exibir informações do cluster
+      ansible.builtin.command: k3s kubectl get nodes -o wide
+      register: cluster_info
+      changed_when: false
+
+    - name: Mostrar status do cluster
+      ansible.builtin.debug:
+        msg: "{{ cluster_info.stdout_lines }}"

@@ -1,0 +1,31 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: traefik
+  namespace: traefik
+spec:
+  replicas: 1
+  template:
+    spec:
+      containers:
+        - name: traefik
+          args:
+            - "--api.dashboard=true"
+            - "--api.insecure=true"
+            - "--entrypoints.web.address=:80"
+            - "--entrypoints.websecure.address=:443"
+            - "--providers.kubernetesingress"
+            - "--providers.kubernetesingress.ingressclass=traefik"
+            - "--log.level=DEBUG"
+            - "--accesslog=true"
+            - "--ping=true"
+            - "--entrypoints.web.transport.respondingTimeouts.readTimeout=0"
+            - "--entrypoints.websecure.transport.respondingTimeouts.readTimeout=0"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi

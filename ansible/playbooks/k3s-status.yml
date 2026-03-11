@@ -1,0 +1,44 @@
+---
+# =============================================================================
+# Verificar status do cluster K3s
+# =============================================================================
+
+- name: Status do cluster K3s
+  hosts: k3s_masters[0]
+  become: true
+  tasks:
+    - name: Verificar nodes
+      ansible.builtin.command: k3s kubectl get nodes -o wide
+      register: nodes_status
+      changed_when: false
+
+    - name: Mostrar nodes
+      ansible.builtin.debug:
+        msg: "{{ nodes_status.stdout_lines }}"
+
+    - name: Verificar pods do sistema
+      ansible.builtin.command: k3s kubectl get pods -A -o wide
+      register: pods_status
+      changed_when: false
+
+    - name: Mostrar pods
+      ansible.builtin.debug:
+        msg: "{{ pods_status.stdout_lines }}"
+
+    - name: Verificar services
+      ansible.builtin.command: k3s kubectl get svc -A
+      register: svc_status
+      changed_when: false
+
+    - name: Mostrar services
+      ansible.builtin.debug:
+        msg: "{{ svc_status.stdout_lines }}"
+
+    - name: Verificar endpoints IPv6
+      ansible.builtin.command: k3s kubectl get endpoints -A
+      register: endpoints_status
+      changed_when: false
+
+    - name: Mostrar endpoints
+      ansible.builtin.debug:
+        msg: "{{ endpoints_status.stdout_lines }}"

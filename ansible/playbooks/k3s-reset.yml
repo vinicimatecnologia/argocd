@@ -1,0 +1,35 @@
+---
+# =============================================================================
+# Reset completo do K3s em todos os nodes
+# CUIDADO: Este playbook REMOVE completamente o K3s!
+# =============================================================================
+
+- name: Reset K3s agents
+  hosts: k3s_agents
+  become: true
+  tasks:
+    - name: Executar script de uninstall do K3s agent
+      ansible.builtin.command: /usr/local/bin/k3s-agent-uninstall.sh
+      register: agent_uninstall
+      failed_when: false
+      changed_when: agent_uninstall.rc == 0
+
+- name: Reset K3s masters
+  hosts: k3s_masters
+  become: true
+  tasks:
+    - name: Executar script de uninstall do K3s server
+      ansible.builtin.command: /usr/local/bin/k3s-uninstall.sh
+      register: server_uninstall
+      failed_when: false
+      changed_when: server_uninstall.rc == 0
+
+    - name: Limpar diretórios residuais
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/rancher/k3s
+        - /var/lib/rancher/k3s
+        - /var/lib/kubelet
+        - /var/lib/cni
